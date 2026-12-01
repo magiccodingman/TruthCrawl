@@ -320,8 +320,10 @@ test('installed extension: real activation, isolated crawl/export, restart and c
       assert.equal(site.requests.some(req => req.url === '/header-child'), false, 'HTTP nofollow respected');
       const scanRequests = site.requests.slice(beforeActivation).filter(req => req.mode !== 'navigate' && req.url !== '/favicon.ico');
       assert.equal(scanRequests.every(req => req.cookie === null), true, 'public crawl omits existing browser credentials');
-      const counts = exported.run.counts;
-      assert.equal(counts.attempted, counts.fetched + counts.failed + counts.nonHtml + counts.canceled);
+      assert.deepEqual(exported.run.counts, {
+        discovered: 10, attempted: 9, fetched: 7, failed: 1, nonHtml: 1,
+        excluded: 1, canceled: 0, pending: 0, noindex: 1
+      });
       page.off('download', recordDownload);
     });
 
@@ -340,6 +342,7 @@ test('installed extension: real activation, isolated crawl/export, restart and c
       assert.equal(await page.locator('#truthcrawl-root').locator('#truthcrawl-start').isDisabled(), true);
       await page.locator('#truthcrawl-root').locator('#truthcrawl-close').click();
       await page.locator('#truthcrawl-root').waitFor({ state: 'hidden' });
+      await waitUntil(() => site.heldRobots.size === 0, 'canceled robots connection to close');
       site.release();
       await activate();
       await exportReady(page);
@@ -349,6 +352,30 @@ test('installed extension: real activation, isolated crawl/export, restart and c
       assert.equal(exported.run.status, 'canceled');
       assert.equal(exported.run.counts.attempted, 0);
       page.off('download', recordDownload);
+    });
+
+    await runScenario('signed-in selection sends the local session cookie through a same-origin redirect', async () => {
+      await page.reload();
+      await activate();
+      const overlay = page.locator('#truthcrawl-root');
+      const access = overlay.locator('#truthcrawl-credentials');
+      await access.focus();
+      await access.press('End');
+      await access.press('Tab');
+      const beforeStart = site.requests.length;
+      await overlay.locator('#truthcrawl-start').click();
+      await exportReady(page);
+      const exported = await saveExport(page, 'signed-in.json');
+      assert.equal(exported.run.policy.credentials, 'same-origin');
+      const requests = site.requests.slice(beforeStart);
+      for (const url of ['/robots.txt', '/sitemap.xml', '/redirect', '/docs/']) {
+        const matching = requests.filter(request => request.url === url);
+        assert.ok(matching.length > 0, `expected a request for ${url}`);
+        assert.ok(matching.every(request => request.cookie === 'audit-session=fixture-only'),
+          `expected the session cookie for ${url}`);
+      }
+      assert.equal(exported.pages.find(record => record.requestedUrl === origin + '/redirect')?.finalUrl,
+        origin + '/docs/');
     });
 
     await runScenario('restricted pages show a visible startup error', async () => {

@@ -168,7 +168,7 @@ export function createRequestClient(options = {}) {
     }
   }
 
-  function acquire(signal) {
+  function dispatchWhenReady(signal, dispatch) {
     const turn = gate.then(async () => {
       while (true) {
         checkAbort(signal);
@@ -176,11 +176,11 @@ export function createRequestClient(options = {}) {
         if (stats.totalBytes >= maxTotalBytes) {
           throw new RequestError('total_byte_limit', 'The scan byte budget has been consumed.');
         }
-        const wait = Math.max(nextStart, cooldownUntil) - Date.now();
+        const wait = Math.max(nextStart, cooldownUntil) - performance.now();
         if (wait <= 0) break;
         await sleep(wait, signal);
       }
-      nextStart = Date.now() + minDelayMs;
+      dispatch();
     });
     gate = turn.catch(() => {});
     return withSignal(turn, signal);
@@ -232,20 +232,27 @@ export function createRequestClient(options = {}) {
     stats.requests++;
     try {
       while (true) {
-        await acquire(call.signal);
-        const attempt = scope([call.signal], timeoutMs);
-        attempts++;
-        stats.attempts++;
-        responseMetadata = null;
+        let attempt;
+        let responsePromise;
         try {
-          const responsePromise = Promise.resolve().then(() => {
-            checkAbort(attempt.signal);
-            return fetchImpl(requestedUrl, {
-              method: 'GET', signal: attempt.signal, credentials, redirect: 'follow',
-              referrerPolicy: 'no-referrer', cache: 'no-store',
-              headers: { Accept: kind === 'robots' ? 'text/plain,*/*;q=0.1' : kind === 'sitemap' ? 'application/xml,text/xml,*/*;q=0.1' : 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1' }
-            });
-          }).then(response => { if (attempt.signal.aborted) cancelBody(response?.body); return response; });
+          await dispatchWhenReady(call.signal, () => {
+            attempt = scope([call.signal], timeoutMs);
+            attempts++;
+            stats.attempts++;
+            responseMetadata = null;
+            responsePromise = (async () => {
+              nextStart = performance.now() + minDelayMs;
+              const response = await fetchImpl(requestedUrl, {
+                method: 'GET', signal: attempt.signal, credentials, redirect: 'follow',
+                referrerPolicy: 'no-referrer', cache: 'no-store',
+                headers: { Accept: kind === 'robots' ? 'text/plain,*/*;q=0.1' : kind === 'sitemap' ? 'application/xml,text/xml,*/*;q=0.1' : 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1' }
+              });
+              if (attempt.signal.aborted) cancelBody(response?.body);
+              return response;
+            })();
+            // An abort can reject the queued turn before its caller awaits the body.
+            responsePromise.catch(() => {});
+          });
           const response = await withSignal(responsePromise, attempt.signal);
           const headers = new Headers(response.headers);
           responseMetadata = {
@@ -260,7 +267,7 @@ export function createRequestClient(options = {}) {
               stats.stopReason = dispatchError.code;
             } else {
               const backoff = delay ?? Math.min(maxRetryDelayMs, 500 * (2 ** (attempts - 1)));
-              cooldownUntil = Math.max(cooldownUntil, Date.now() + backoff);
+              cooldownUntil = Math.max(cooldownUntil, performance.now() + backoff);
             }
             if (!dispatchError && attempts <= maxRetries) {
               cancelBody(response.body);
@@ -277,16 +284,17 @@ export function createRequestClient(options = {}) {
             redirected: Boolean(response.redirected), attempts, durationMs: Date.now() - started
           };
         } catch (caught) {
+          if (!attempt) throw caught;
           const error = attempt.signal.aborted ? abortError(attempt.signal)
             : caught instanceof RequestError ? caught
               : new RequestError('network_error', 'The request failed.', { cause: caught });
           if (!call.signal.aborted && !dispatchError && ['network_error', 'timeout'].includes(error.code) && attempts <= maxRetries) {
             stats.retries++;
-            cooldownUntil = Math.max(cooldownUntil, Date.now() + Math.min(maxRetryDelayMs, 500 * (2 ** (attempts - 1))));
+            cooldownUntil = Math.max(cooldownUntil, performance.now() + Math.min(maxRetryDelayMs, 500 * (2 ** (attempts - 1))));
             continue;
           }
           throw error;
-        } finally { attempt.dispose(); }
+        } finally { attempt?.dispose(); }
       }
     } catch (error) {
       stats.failed++;

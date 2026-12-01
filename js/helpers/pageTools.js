@@ -7,7 +7,15 @@ export function normalizeUrl(rawUrl, baseUrl, stripQueryParameters = []) {
     const url = new URL(rawUrl, baseUrl);
     if (!HTTP_PROTOCOLS.has(url.protocol) || url.username || url.password) return null;
     url.hash = '';
-    for (const key of stripQueryParameters) url.searchParams.delete(key);
+    if (stripQueryParameters.length && url.search) {
+      // Match decoded names without re-encoding the remaining query fields.
+      const fields = url.search.slice(1).split('&');
+      const kept = fields.filter(field => {
+        const name = new URLSearchParams(`?${field}`).keys().next().value;
+        return !stripQueryParameters.includes(name);
+      });
+      if (kept.length !== fields.length) url.search = kept.length ? `?${kept.join('&')}` : '';
+    }
     return url.href;
   } catch { return null; }
 }

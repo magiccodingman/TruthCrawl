@@ -13,6 +13,10 @@ test('semantic queries, duplicate keys and order survive normalization; fragment
   assert.notEqual(normalizeUrl(origin + '/product?id=1'), normalizeUrl(origin + '/product?id=2'));
   assert.equal(normalizeUrl(origin + '/p?b=2&a=1&a=3'), origin + '/p?b=2&a=1&a=3');
   assert.equal(normalizeUrl(origin + '/p?id=1&utm_source=ad', undefined, ['utm_source']), origin + '/p?id=1');
+  const rawQuery = origin + '/p?q=a%20b&flag&tag=~&tag=%2f';
+  assert.equal(normalizeUrl(rawQuery + '#top', undefined, ['utm_source']), rawQuery);
+  assert.equal(normalizeUrl(rawQuery + '&utm_source=ad&%75tm_source=other', undefined, ['utm_source']), rawQuery);
+  assert.equal(normalizeUrl(origin + '/p?utm_source=ad&', undefined, ['utm_source']), origin + '/p?');
 });
 
 test('relative, query-only and base links use the containing final document URL', () => {
