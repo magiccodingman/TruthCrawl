@@ -1,0 +1,53 @@
+name: Verify extension
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: pack
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: pack/package-lock.json
+      - name: Install locked build and test dependencies
+        run: npm ci --ignore-scripts
+      - name: Unit and contract tests
+        run: npm test
+      - name: Build the extension
+        run: npm run build
+      - name: Verify committed generated artifacts
+        run: npm run check:build
+      - name: Dependency advisory gate
+        run: npm audit --audit-level=moderate
+      - name: Install Chromium for the actual extension smoke test
+        run: npx playwright install --with-deps --no-shell chromium
+      - name: Installed Chromium extension tests
+        run: xvfb-run -a npm run test:browser
+      - name: Preserve browser evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: truthcrawl-browser-evidence
+          path: test-results/browser/
+          if-no-files-found: ignore
+          retention-days: 14

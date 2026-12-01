@@ -1,23 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "JSTNode SEO Scanner",
-  "version": "0.1",
-  "description": "Transparent SEO scanner powered by JSTNode 2.",
-  "permissions": ["scripting", "activeTab"],
-  "host_permissions": ["<all_urls>"],
+  "name": "TruthCrawl Website Crawler",
+  "version": "0.2.0",
+  "minimum_chrome_version": "120",
+  "description": "Crawl a website's raw HTML with explicit scope, cancellation, and JSON export.",
+  "permissions": ["activeTab", "scripting"],
   "action": {
+    "default_title": "Open TruthCrawl",
     "default_popup": "popup.html",
     "default_icon": "icon.ico"
-  },
-  "background": {
-    "service_worker": "background.js"
-  },
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "seoTools/sayouSeoExtension.js"
-      ],
-      "matches": ["<all_urls>"]
-    }
-  ]
+  }
 }

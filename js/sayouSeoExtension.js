@@ -1,11 +1,5 @@
-﻿import { showPopup } from './popupMenu.js';
+import { showPopup } from './popupMenu.js';
 
-(() => {
-  console.log("[JSTNode] Showing popup");
-
-  // Assign to global window directly
-  window.JSTNodePopup = { showPopup };
-
-  // 🟢 Trigger immediately
-  showPopup();
-})();
+// This bundle is injected directly into the extension's ISOLATED world.
+// Re-evaluating it reopens the existing per-tab controller; it never starts a crawl.
+showPopup();

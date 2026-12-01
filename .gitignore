@@ -1,1 +1,5 @@
 /pack/node_modules/
+/pack/npm-debug.log*
+/test-results/
+/playwright-report/
+/artifacts/
