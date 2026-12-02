@@ -1,16 +1,29 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>JSTNode SEO</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TruthCrawl Website Crawler</title>
   <style>
-    body { font-family: sans-serif; margin: 10px; width: 250px; }
-    button { width: 100%; padding: 10px; margin-top: 10px; }
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body { font: 14px/1.5 system-ui, sans-serif; margin: 0; padding: 20px; width: 320px; color: #17243b; background: #fff; }
+    h1 { font-size: 21px; margin: 0 0 4px; }
+    p { margin: 8px 0 14px; }
+    .muted { color: #52627b; font-size: 13px; }
+    button { width: 100%; border: 0; border-radius: 7px; padding: 11px 14px; background: #145b8d; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    button:disabled { cursor: wait; opacity: .6; }
+    button:focus-visible { outline: 3px solid #1176ba; outline-offset: 3px; }
+    #popup-status { min-height: 42px; margin: 14px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+    #popup-status[data-error="true"] { color: #9c241f; }
   </style>
 </head>
 <body>
-  <h3>JSTNode 2</h3>
-  <p>Audit this page's SEO</p>
-  <button id="scan">Run SEO Scan</button>
+  <h1>TruthCrawl</h1>
+  <p class="muted">Website crawler · raw HTML</p>
+  <p>Choose crawl settings, start or cancel a run, and export its JSON results.</p>
+  <button id="scan" type="button">Open crawler</button>
+  <p id="popup-status" role="status" aria-live="polite" aria-atomic="true">Open this on an HTTP or HTTPS website.</p>
   <script src="popup.js"></script>
 </body>
 </html>
